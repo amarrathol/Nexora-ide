@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Nexora IDE user profile and preferences",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "ADMIN", "SUPER_ADMIN"] },
+        "themeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"] },
+        "language": { "type": "string", "enum": ["EN", "HI", "MR"] },
+        "defaultModel": { "type": "string" },
+        "agentMode": { "type": "string" },
+        "editorFontSize": { "type": "integer" },
+        "tabSize": { "type": "integer" },
+        "autoSave": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "IdeProject": {
+      "title": "IdeProject",
+      "description": "User-owned coding project metadata",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string", "enum": ["ANDROID_APP", "WEBSITE", "BACKEND"] },
+        "framework": { "type": "string" },
+        "packageName": { "type": "string" },
+        "initialPrompt": { "type": "string" },
+        "modelId": { "type": "string" },
+        "status": { "type": "string", "enum": ["DRAFT", "READY", "BUILDING", "ERROR"] },
+        "archived": { "type": "boolean" },
+        "fileCount": { "type": "integer" },
+        "sizeBytes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "framework", "status", "createdAt", "updatedAt"]
+    },
+    "ProjectFile": {
+      "title": "ProjectFile",
+      "description": "Source code file or folder inside a project",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "path": { "type": "string" },
+        "name": { "type": "string" },
+        "language": { "type": "string" },
+        "content": { "type": "string" },
+        "gitStatus": { "type": "string", "enum": ["ADDED", "MODIFIED", "UNMODIFIED", "DELETED"] },
+        "directory": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "path", "name", "language", "content", "directory", "createdAt", "updatedAt"]
+    },
+    "ProjectCheckpoint": {
+      "title": "ProjectCheckpoint",
+      "description": "Saved restore point metadata for a project",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "label": { "type": "string" },
+        "summary": { "type": "string" },
+        "fileCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "label", "summary", "fileCount", "createdAt"]
+    },
+    "BuildJob": {
+      "title": "BuildJob",
+      "description": "APK, AAB, or ZIP build configuration and history entry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "format": { "type": "string", "enum": ["APK", "AAB", "ZIP"] },
+        "buildMode": { "type": "string", "enum": ["DEBUG", "RELEASE"] },
+        "status": { "type": "string", "enum": ["CONFIGURED", "QUEUED_CLOUD", "EXPORTED", "FAILED", "CANCELLED"] },
+        "command": { "type": "string" },
+        "versionName": { "type": "string" },
+        "versionCode": { "type": "integer" },
+        "checksum": { "type": "string" },
+        "logs": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "format", "buildMode", "status", "command", "versionName", "versionCode", "createdAt", "updatedAt"]
+    },
+    "PackageJob": {
+      "title": "PackageJob",
+      "description": "Declared dependency entry and install command specification",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "manager": { "type": "string", "enum": ["NPM", "FLUTTER", "GRADLE", "PIP"] },
+        "packageName": { "type": "string" },
+        "version": { "type": "string" },
+        "command": { "type": "string" },
+        "status": { "type": "string", "enum": ["SPEC_ADDED", "PENDING_SERVER", "REMOVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "manager", "packageName", "version", "command", "status", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "AI agent conversation thread metadata",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "title": { "type": "string" },
+        "mode": { "type": "string" },
+        "modelId": { "type": "string" },
+        "permissionMode": { "type": "string" },
+        "messageCount": { "type": "integer" },
+        "lastMessagePreview": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "mode", "modelId", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Single user or AI agent message in a conversation",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["USER", "AGENT", "SYSTEM"] },
+        "content": { "type": "string" },
+        "mode": { "type": "string" },
+        "modelId": { "type": "string" },
+        "planSteps": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "senderRole", "content", "mode", "modelId", "createdAt"]
+    },
+    "RuntimeConfig": {
+      "title": "RuntimeConfig",
+      "description": "Preferred runtime version configuration",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "version", "enabled", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "User bug report, feedback, or support request",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "ticketType": { "type": "string", "enum": ["SUPPORT", "BUG", "FEEDBACK"] },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_REVIEW", "CLOSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "ticketType", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "AiModelRecord": {
+      "title": "AiModelRecord",
+      "description": "Admin-managed AI model catalog entry",
+      "type": "object",
+      "properties": {
+        "provider": { "type": "string" },
+        "modelId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "capability": { "type": "string" },
+        "active": { "type": "boolean" },
+        "contextWindow": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["provider", "modelId", "displayName", "capability", "active", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and IDE settings"
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/IdeProject" },
+      "description": "User projects"
+    },
+    "/users/{userId}/projects/{projectId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/ProjectFile" },
+      "description": "Source files within a project"
+    },
+    "/users/{userId}/projects/{projectId}/checkpoints/{checkpointId}": {
+      "schema": { "$ref": "#/entities/ProjectCheckpoint" },
+      "description": "Project checkpoints"
+    },
+    "/users/{userId}/projects/{projectId}/buildJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/BuildJob" },
+      "description": "Project build jobs and configs"
+    },
+    "/users/{userId}/projects/{projectId}/packageJobs/{pkgId}": {
+      "schema": { "$ref": "#/entities/PackageJob" },
+      "description": "Project package specifications"
+    },
+    "/users/{userId}/conversations/{convId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "AI conversations"
+    },
+    "/users/{userId}/conversations/{convId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Conversation messages"
+    },
+    "/users/{userId}/runtimeConfigs/{runtimeId}": {
+      "schema": { "$ref": "#/entities/RuntimeConfig" },
+      "description": "User runtime configurations"
+    },
+    "/users/{userId}/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "User support tickets and bug reports"
+    },
+    "/ai_models/{modelId}": {
+      "schema": { "$ref": "#/entities/AiModelRecord" },
+      "description": "Active AI models managed by admins"
+    }
+  }
+}

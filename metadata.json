@@ -1,0 +1,6 @@
+{
+  "name": "Nexora IDE",
+  "description": "AI-powered Android Coding IDE — Imagine. Code. Build. Deploy.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

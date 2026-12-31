@@ -1,0 +1,372 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'itionlineexampro@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // Entity validators
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.role in ['USER', 'ADMIN', 'SUPER_ADMIN'] &&
+        isOptString(data, 'email', 160) &&
+        isOptString(data, 'photoUrl', 600) &&
+        (!( 'themeMode' in data ) || data.themeMode in ['SYSTEM', 'LIGHT', 'DARK']) &&
+        (!( 'language' in data ) || data.language in ['EN', 'HI', 'MR']) &&
+        isOptString(data, 'defaultModel', 80) &&
+        isOptString(data, 'agentMode', 32) &&
+        (!( 'editorFontSize' in data ) || (data.editorFontSize is int && data.editorFontSize >= 10 && data.editorFontSize <= 24)) &&
+        (!( 'tabSize' in data ) || (data.tabSize is int && data.tabSize >= 2 && data.tabSize <= 8)) &&
+        (!( 'autoSave' in data ) || data.autoSave is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProject(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.category in ['ANDROID_APP', 'WEBSITE', 'BACKEND'] &&
+        data.framework is string && data.framework.size() >= 1 && data.framework.size() <= 60 &&
+        isOptString(data, 'packageName', 120) &&
+        isOptString(data, 'initialPrompt', 4000) &&
+        isOptString(data, 'modelId', 80) &&
+        data.status in ['DRAFT', 'READY', 'BUILDING', 'ERROR'] &&
+        (!( 'archived' in data ) || data.archived is bool) &&
+        (!( 'fileCount' in data ) || (data.fileCount is int && data.fileCount >= 0 && data.fileCount <= 5000)) &&
+        (!( 'sizeBytes' in data ) || (data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 1000000000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProjectFile(data, userId) {
+      return data.userId == userId &&
+        data.path is string && data.path.size() >= 1 && data.path.size() <= 240 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+        data.content is string && data.content.size() <= 200000 &&
+        (!( 'gitStatus' in data ) || data.gitStatus in ['ADDED', 'MODIFIED', 'UNMODIFIED', 'DELETED']) &&
+        data.directory is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCheckpoint(data, userId) {
+      return data.userId == userId &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+        data.summary is string && data.summary.size() <= 500 &&
+        data.fileCount is int && data.fileCount >= 0 && data.fileCount <= 5000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidBuildJob(data, userId) {
+      return data.userId == userId &&
+        data.format in ['APK', 'AAB', 'ZIP'] &&
+        data.buildMode in ['DEBUG', 'RELEASE'] &&
+        data.status in ['CONFIGURED', 'QUEUED_CLOUD', 'EXPORTED', 'FAILED', 'CANCELLED'] &&
+        data.command is string && data.command.size() >= 1 && data.command.size() <= 500 &&
+        data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 32 &&
+        data.versionCode is int && data.versionCode >= 1 && data.versionCode <= 999999 &&
+        isOptString(data, 'checksum', 128) &&
+        isOptString(data, 'logs', 10000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPackageJob(data, userId) {
+      return data.userId == userId &&
+        data.manager in ['NPM', 'FLUTTER', 'GRADLE', 'PIP'] &&
+        data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 120 &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 40 &&
+        data.command is string && data.command.size() >= 1 && data.command.size() <= 300 &&
+        data.status in ['SPEC_ADDED', 'PENDING_SERVER', 'REMOVED'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.userId == userId &&
+        isOptString(data, 'projectId', 128) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.mode is string && data.mode.size() >= 1 && data.mode.size() <= 32 &&
+        data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 80 &&
+        isOptString(data, 'permissionMode', 32) &&
+        data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+        isOptString(data, 'lastMessagePreview', 240) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId == userId &&
+        data.senderRole in ['USER', 'AGENT', 'SYSTEM'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 50000 &&
+        data.mode is string && data.mode.size() >= 1 && data.mode.size() <= 32 &&
+        data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 80 &&
+        (!( 'planSteps' in data ) || (data.planSteps is list && data.planSteps.size() <= 20 && (data.planSteps.size() == 0 || data.planSteps[0] is string))) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidRuntimeConfig(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 40 &&
+        data.enabled is bool &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSupportTicket(data, userId) {
+      return data.userId == userId &&
+        data.ticketType in ['SUPPORT', 'BUG', 'FEEDBACK'] &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 160 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 4000 &&
+        data.status in ['OPEN', 'IN_REVIEW', 'CLOSED'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAiModel(data) {
+      return data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 60 &&
+        data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 80 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.capability is string && data.capability.size() >= 1 && data.capability.size() <= 120 &&
+        data.active is bool &&
+        isOptString(data, 'contextWindow', 40) &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Admin marker docs
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Global AI model catalog managed by admins
+    match /ai_models/{modelId} {
+      allow get: if isSignedIn() && isValidId(modelId);
+      allow list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(modelId) && isValidAiModel(incoming());
+      allow delete: if isAdmin() && isValidId(modelId);
+    }
+
+    // Users and strictly isolated user-scoped subcollections
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'role', 'themeMode', 'language', 'defaultModel', 'agentMode', 'editorFontSize', 'tabSize', 'autoSave', 'createdAt', 'updatedAt']) &&
+        incoming().role == 'USER' &&
+        incoming().createdAt <= request.time &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming(), userId) && (
+        (isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().role == existing().role &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'themeMode', 'language', 'defaultModel', 'agentMode', 'editorFontSize', 'tabSize', 'autoSave', 'updatedAt'])) ||
+        isAdmin()
+      );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Projects
+      match /projects/{projectId} {
+        allow get: if isValidId(userId) && isValidId(projectId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(projectId) &&
+          incoming().keys().hasAll(['userId', 'name', 'category', 'framework', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'category', 'framework', 'packageName', 'initialPrompt', 'modelId', 'status', 'archived', 'fileCount', 'sizeBytes', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt <= request.time &&
+          isValidProject(incoming(), userId);
+
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(projectId) &&
+          isValidProject(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'framework', 'packageName', 'initialPrompt', 'modelId', 'status', 'archived', 'fileCount', 'sizeBytes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(projectId);
+
+        // Project source files
+        match /files/{fileId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(fileId);
+          allow list: if isOwner(userId) && isValidId(projectId);
+
+          allow create: if isOwner(userId) && isValidId(projectId) && isValidId(fileId) &&
+            incoming().keys().hasAll(['userId', 'path', 'name', 'language', 'content', 'directory', 'createdAt', 'updatedAt']) &&
+            incoming().keys().hasOnly(['userId', 'path', 'name', 'language', 'content', 'gitStatus', 'directory', 'createdAt', 'updatedAt']) &&
+            incoming().createdAt <= request.time &&
+            isValidProjectFile(incoming(), userId);
+
+          allow update: if isOwner(userId) && isValidId(projectId) && isValidId(fileId) &&
+            isValidProjectFile(incoming(), userId) &&
+            incoming().userId == existing().userId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['path', 'name', 'language', 'content', 'gitStatus', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(fileId);
+        }
+
+        // Checkpoints
+        match /checkpoints/{checkpointId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(checkpointId);
+          allow list: if isOwner(userId) && isValidId(projectId);
+
+          allow create: if isOwner(userId) && isValidId(projectId) && isValidId(checkpointId) &&
+            incoming().keys().hasAll(['userId', 'label', 'summary', 'fileCount', 'createdAt']) &&
+            incoming().keys().hasOnly(['userId', 'label', 'summary', 'fileCount', 'createdAt']) &&
+            isValidCheckpoint(incoming(), userId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(checkpointId);
+        }
+
+        // Build jobs
+        match /buildJobs/{jobId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(jobId);
+          allow list: if isOwner(userId) && isValidId(projectId);
+
+          allow create: if isOwner(userId) && isValidId(projectId) && isValidId(jobId) &&
+            incoming().keys().hasAll(['userId', 'format', 'buildMode', 'status', 'command', 'versionName', 'versionCode', 'createdAt', 'updatedAt']) &&
+            incoming().keys().hasOnly(['userId', 'format', 'buildMode', 'status', 'command', 'versionName', 'versionCode', 'checksum', 'logs', 'createdAt', 'updatedAt']) &&
+            incoming().createdAt <= request.time &&
+            isValidBuildJob(incoming(), userId);
+
+          allow update: if isOwner(userId) && isValidId(projectId) && isValidId(jobId) &&
+            isValidBuildJob(incoming(), userId) &&
+            existing().status in ['CONFIGURED', 'QUEUED_CLOUD'] &&
+            incoming().userId == existing().userId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checksum', 'logs', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(jobId);
+        }
+
+        // Package jobs
+        match /packageJobs/{pkgId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(pkgId);
+          allow list: if isOwner(userId) && isValidId(projectId);
+
+          allow create: if isOwner(userId) && isValidId(projectId) && isValidId(pkgId) &&
+            incoming().keys().hasAll(['userId', 'manager', 'packageName', 'version', 'command', 'status', 'createdAt', 'updatedAt']) &&
+            incoming().keys().hasOnly(['userId', 'manager', 'packageName', 'version', 'command', 'status', 'createdAt', 'updatedAt']) &&
+            incoming().createdAt <= request.time &&
+            isValidPackageJob(incoming(), userId);
+
+          allow update: if isOwner(userId) && isValidId(projectId) && isValidId(pkgId) &&
+            isValidPackageJob(incoming(), userId) &&
+            incoming().userId == existing().userId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['version', 'command', 'status', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(pkgId);
+        }
+      }
+
+      // Conversations
+      match /conversations/{convId} {
+        allow get: if isOwner(userId) && isValidId(convId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(convId) &&
+          incoming().keys().hasAll(['userId', 'title', 'mode', 'modelId', 'messageCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'projectId', 'title', 'mode', 'modelId', 'permissionMode', 'messageCount', 'lastMessagePreview', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt <= request.time &&
+          isValidConversation(incoming(), userId);
+
+        allow update: if isOwner(userId) && isValidId(convId) &&
+          isValidConversation(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'projectId', 'mode', 'modelId', 'permissionMode', 'messageCount', 'lastMessagePreview', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(convId);
+
+        // Messages
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(convId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(convId);
+
+          allow create: if isOwner(userId) && isValidId(convId) && isValidId(messageId) &&
+            incoming().keys().hasAll(['userId', 'senderRole', 'content', 'mode', 'modelId', 'createdAt']) &&
+            incoming().keys().hasOnly(['userId', 'senderRole', 'content', 'mode', 'modelId', 'planSteps', 'createdAt']) &&
+            isValidChatMessage(incoming(), userId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(convId) && isValidId(messageId);
+        }
+      }
+
+      // Runtime configs
+      match /runtimeConfigs/{runtimeId} {
+        allow get: if isOwner(userId) && isValidId(runtimeId);
+        allow list: if isOwner(userId);
+
+        allow create, update: if isOwner(userId) && isValidId(runtimeId) &&
+          incoming().keys().hasAll(['userId', 'name', 'version', 'enabled', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'version', 'enabled', 'updatedAt']) &&
+          isValidRuntimeConfig(incoming(), userId);
+
+        allow delete: if isOwner(userId) && isValidId(runtimeId);
+      }
+
+      // Support tickets, bug reports, feedback
+      match /supportTickets/{ticketId} {
+        allow get: if isValidId(ticketId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) && isValidId(ticketId) &&
+          incoming().keys().hasAll(['userId', 'ticketType', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'ticketType', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().status == 'OPEN' &&
+          incoming().createdAt <= request.time &&
+          isValidSupportTicket(incoming(), userId);
+
+        allow update: if isAdmin() && isValidId(ticketId) &&
+          isValidSupportTicket(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(ticketId);
+      }
+    }
+  }
+}
